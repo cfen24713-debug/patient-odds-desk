@@ -84,3 +84,8 @@ test('daily brakes stop new entries after bad or good day', () => {
   assert.equal(planEntries({ ...base, equity: 100500, dayStartEquity: 100000 }).length, 0); // +0.50% day
   assert.equal(planEntries({ ...base, dayStartEquity: 100100 }).length, 1); // -0.10% day still trades
 });
+
+test('limit price rounds up to venue price increment', () => {
+  const plan = planEntries({ candidates: [cand({ ask: 0.9, bid: 0.89, priceIncrement: 0.01 })], open: [], equity: 100000, nowMs: NOW, enteredSymbols: new Set() });
+  assert.equal(plan[0].limitPrice, 0.91);
+});

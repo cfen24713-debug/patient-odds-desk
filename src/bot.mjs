@@ -75,6 +75,7 @@ export async function tick({ client, commit8, state, statePath, live, flatten = 
       qtyText: String(p.qty),
       costUsd: Number(p.cost_basis) || rec.notionalUsd || 0,
       markPrice: Number(p.mark_price),
+      priceIncrement: rec.priceIncrement || listed.get?.(p.symbol) || 0.001,
     };
   });
 
@@ -97,14 +98,17 @@ export async function tick({ client, commit8, state, statePath, live, flatten = 
       qty: h.qtyText,
       // Cross the spread by a hair so the exit actually fills; never
       // accept a price far below the visible bid.
-      limit_price: Math.max(0.001, (book.bid - 0.005)).toFixed(3),
+      limit_price: Math.max(h.priceIncrement, Math.floor((book.bid - 0.005) / h.priceIncrement + 1e-9) * h.priceIncrement).toFixed(3),
       time_in_force: 'gtc',
     };
     log(`EXIT ${decision} sell ${h.qtyText} ${h.symbol} limit=${order.limit_price} id=${clientOrderId}`);
     if (live) {
-      const accepted = await client.placeOrder(order);
-      log(`  accepted status=${accepted.order?.status} filled=${accepted.order?.filled_qty} avg=${accepted.order?.avg_fill_price} fees=${accepted.order?.fees}`);
-      state.exited[h.symbol] = { at: new Date(nowMs).toISOString(), decision, clientOrderId };
+      try {
+        const accepted = await client.placeOrder(order);
+        log(`  accepted status=${accepted.order?.status} filled=${accepted.order?.filled_qty} avg=${accepted.order?.avg_fill_price} fees=${accepted.order?.fees}`);
+        state.exited[h.symbol] = { at: new Date(nowMs).toISOString(), decision, clientOrderId };
+      } catch (e) { log(`  exit order failed: ${e.message}`); }
+      saveState(statePath, state);
     }
     exits += 1;
   }
@@ -149,13 +153,17 @@ export async function tick({ client, commit8, state, statePath, live, flatten = 
     };
     log(`ENTER ${sleeve} buy $${notionalUsd} ${c.symbol} ask=${c.ask.toFixed(3)} limit=${order.limit_price} qty=${order.qty} id=${clientOrderId} (${c.slug})`);
     if (live) {
-      const accepted = await client.placeOrder(order);
-      log(`  accepted status=${accepted.order?.status} filled=${accepted.order?.filled_qty} avg=${accepted.order?.avg_fill_price} fees=${accepted.order?.fees}`);
-      state.entered[c.symbol] = {
-        slug: c.slug, side: c.side, token: c.token, sleeve,
-        entryPrice: c.ask, notionalUsd, clientOrderId,
-        at: new Date(nowMs).toISOString(), endsAt: new Date(c.endsAt).toISOString(),
-      };
+      try {
+        const accepted = await client.placeOrder(order);
+        log(`  accepted status=${accepted.order?.status} filled=${accepted.order?.filled_qty} avg=${accepted.order?.avg_fill_price} fees=${accepted.order?.fees}`);
+        state.entered[c.symbol] = {
+          slug: c.slug, side: c.side, token: c.token, sleeve,
+          entryPrice: c.ask, notionalUsd, clientOrderId,
+          priceIncrement: c.priceIncrement || 0.001,
+          at: new Date(nowMs).toISOString(), endsAt: new Date(c.endsAt).toISOString(),
+        };
+      } catch (e) { log(`  entry order failed: ${e.message}`); }
+      saveState(statePath, state);
     }
   }
   if (live) saveState(statePath, state);

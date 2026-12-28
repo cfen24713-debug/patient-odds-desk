@@ -34,16 +34,16 @@ export class PredictedClient {
     return this.json(`/v1/orders/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 
-  /** All open prediction instruments the venue lists, as a symbol set. */
+  /** Open prediction instruments: Map symbol -> price increment. */
   async listedPredictionSymbols() {
-    const symbols = new Set();
+    const symbols = new Map();
     let cursor = '';
     do {
       const page = await this.json(
         `/v1/instruments?asset_class=prediction&resolution_status=open&limit=500${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
       );
       for (const i of page.items ?? []) {
-        if (i.tradable && !i.close_only) symbols.add(i.symbol);
+        if (i.tradable && !i.close_only) symbols.set(i.symbol, Number(i.price_increment) || 0.001);
       }
       cursor = page.has_more ? page.next_cursor : '';
     } while (cursor);

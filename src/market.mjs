@@ -107,6 +107,7 @@ export async function fetchCandidates({ listedSymbols = null, pages = 6 } = {}) 
         endsAt: m.endsAt,
         volume24hr: m.volume24hr,
         liquidity: m.liquidity,
+        priceIncrement: listedSymbols?.get?.(symbol) ?? 0.001,
         ...book,
       });
     }

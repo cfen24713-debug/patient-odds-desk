@@ -153,11 +153,15 @@ export function planEntries({ candidates, open, equity, nowMs, enteredSymbols, d
     if (sleeveCost[sleeveName] + notional > equity * sleeve.sleeveFrac) continue;
     const cluster = clusterKey(candidate.slug);
     if ((clusterCost.get(cluster) ?? 0) + notional > equity * config.clusterFrac) continue;
+    // Venue price increments vary (0.001 or 0.01): round the limit up to
+    // the next valid step or the order is refused outright.
+    const inc = candidate.priceIncrement || 0.001;
+    const limitPrice = Math.min(0.995, Math.ceil((candidate.ask + config.limitSlip) / inc - 1e-9) * inc);
     plan.push({
       candidate,
       sleeve: sleeveName,
       notionalUsd: Math.round(notional * 100) / 100,
-      limitPrice: Math.min(0.995, candidate.ask + config.limitSlip),
+      limitPrice: Math.round(limitPrice * 1000) / 1000,
     });
     plannedCost += notional;
     sleeveCost[sleeveName] += notional;
