@@ -1,0 +1,16 @@
+{
+  "description": "Steady prediction-market paper trading bot for predicted-predictions-week-01",
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "name": "patient-odds-desk",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/strategy.test.mjs",
+    "tick": "node src/bot.mjs --once",
+    "tick:live": "node src/bot.mjs --live --once"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
